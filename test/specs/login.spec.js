@@ -4,6 +4,11 @@ const VALID_USERNAME = 'Admin';
 const VALID_PASSWORD = 'admin123';
 
 describe('OrangeHRM Login', () => {
+  // Same browser session is reused across its; clear auth so each case starts on login
+  beforeEach(async () => {
+    await LoginPage.clearSession();
+  });
+
   it('should launch the website and open the login page', async () => {
     await LoginPage.open();
     await LoginPage.expectLoginPageLoaded();
