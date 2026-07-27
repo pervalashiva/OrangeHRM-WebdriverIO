@@ -50,10 +50,13 @@ jobs:
 
       - name: Install Google Chrome
         run: |
-          wget -q -O - https://dl.google.com/linux/linux_signing_key.pub | sudo gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg
+          # --batch/--yes: gpg must not try to open /dev/tty on Actions runners
+          wget -q -O /tmp/linux_signing_key.pub https://dl.google.com/linux/linux_signing_key.pub
+          sudo gpg --batch --yes --dearmor -o /usr/share/keyrings/google-chrome.gpg /tmp/linux_signing_key.pub
           echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] http://dl.google.com/linux/chrome/deb/ stable main" | sudo tee /etc/apt/sources.list.d/google-chrome.list
           sudo apt-get update
           sudo apt-get install -y google-chrome-stable
+          google-chrome --version
 
       - name: Clean Allure results
         run: rm -rf allure-results allure-report
