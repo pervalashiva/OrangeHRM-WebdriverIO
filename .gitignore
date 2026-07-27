@@ -8,3 +8,4 @@ test-results/
 downloads/
 *.png
 !test-data/**
+push-to-github.sh
