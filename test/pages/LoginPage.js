@@ -33,8 +33,17 @@ class LoginPage {
 
   async open() {
     await browser.url('/web/index.php/auth/login');
-    await this.loginButton.waitForDisplayed({ timeout: 30000 });
-    await expect(this.usernameInput).toHaveAttribute('placeholder', 'Username');
+    // Username field is language-independent and more reliable than submit button timing
+    await this.usernameInput.waitForDisplayed({ timeout: 30000 });
+    await this.loginButton.waitForClickable({ timeout: 15000 });
+
+    await browser.waitUntil(
+      async () => (await this.usernameInput.getAttribute('placeholder')) === 'Username',
+      {
+        timeout: 20000,
+        timeoutMsg: 'Login page did not load in English (Username placeholder missing)',
+      }
+    );
   }
 
   async login(username, password) {

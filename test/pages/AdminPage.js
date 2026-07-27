@@ -32,7 +32,7 @@ class AdminPage {
   }
 
   userRow(username) {
-    return $(`.oxd-table-card*=${username}`);
+    return $(`//div[contains(@class,"oxd-table-card") and contains(., "${username}")]`);
   }
 
   async openAdminModule() {

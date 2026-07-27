@@ -5,6 +5,7 @@ import allureReporter from '@wdio/allure-reporter';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const headless = process.env.HEADLESS !== 'false';
+const BASE = 'https://opensource-demo.orangehrmlive.com';
 
 export const config = {
   runner: 'local',
@@ -36,7 +37,7 @@ export const config = {
   ],
   logLevel: 'warn',
   bail: 0,
-  baseUrl: 'https://opensource-demo.orangehrmlive.com',
+  baseUrl: BASE,
   waitforTimeout: 15000,
   connectionRetryTimeout: 120000,
   connectionRetryCount: 3,
@@ -57,42 +58,23 @@ export const config = {
     timeout: 120000,
   },
   /**
-   * Force English UI: OrangeHRM OS 5.9 has no login language dropdown.
-   * Rewrite /core/i18n/messages requests to locale=en_US via Puppeteer CDP.
+   * Force English UI without puppeteer-core:
+   * mock /core/i18n/messages with the en_US payload.
    */
   before: async () => {
     await browser.setWindowSize(1920, 1080);
 
     try {
-      const puppeteerBrowser = await browser.getPuppeteer();
-      const pages = await puppeteerBrowser.pages();
-      const page = pages[0] || (await puppeteerBrowser.newPage());
-
-      await page.setExtraHTTPHeaders({
-        'Accept-Language': 'en-US,en;q=0.9',
-      });
-
-      await page.setRequestInterception(true);
-      page.removeAllListeners('request');
-      page.on('request', (request) => {
-        try {
-          const url = request.url();
-          if (url.includes('/core/i18n/messages')) {
-            const rewritten = new URL(url);
-            rewritten.searchParams.set('locale', 'en_US');
-            request.continue({ url: rewritten.toString() });
-            return;
-          }
-          request.continue();
-        } catch {
-          // ignore already-handled requests
-        }
+      const response = await fetch(`${BASE}/web/index.php/core/i18n/messages?locale=en_US`);
+      const englishMessages = await response.json();
+      const mock = await browser.mock(/\/core\/i18n\/messages/);
+      mock.respond({
+        statusCode: 200,
+        headers: { 'Content-Type': 'application/json' },
+        body: englishMessages,
       });
     } catch (error) {
-      console.warn(
-        '[wdio] Could not enable i18n request interception (English may depend on demo default):',
-        error.message
-      );
+      console.warn('[wdio] Could not mock English i18n messages:', error.message);
     }
   },
   afterTest: async function (_test, _context, { error }) {

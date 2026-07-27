@@ -4,11 +4,12 @@ class JobTitlesPage {
   }
 
   get jobTopMenu() {
-    return $('.oxd-topbar-body-nav').$('*=Job');
+    // OrangeHRM topbar tab label
+    return $('//nav[contains(@class,"oxd-topbar-body-nav")]//span[normalize-space()="Job"]');
   }
 
   get jobTitlesMenuItem() {
-    return $('ul.oxd-dropdown-menu a*=Job Titles');
+    return $('//ul[contains(@class,"oxd-dropdown-menu")]//a[normalize-space()="Job Titles"]');
   }
 
   get jobTitlesHeading() {
@@ -24,12 +25,20 @@ class JobTitlesPage {
   }
 
   jobTitleRow(jobTitle) {
-    return $(`.oxd-table-card*=${jobTitle}`);
+    return $(`//div[contains(@class,"oxd-table-card") and contains(., "${jobTitle}")]`);
   }
 
   async openJobTitles() {
+    // Direct navigation is more stable than topbar CSS/XPath quirks
+    await browser.url('/web/index.php/admin/viewJobTitleList');
+    await this.jobTitlesHeading.waitForDisplayed({ timeout: 20000 });
+    await expect(browser).toHaveUrl(expect.stringContaining('admin/viewJobTitleList'));
+  }
+
+  async openJobTitlesViaMenu() {
     await this.adminMenu.click();
     await expect(browser).toHaveUrl(expect.stringContaining('/admin/'));
+    await this.jobTopMenu.waitForClickable({ timeout: 10000 });
     await this.jobTopMenu.click();
     await this.jobTitlesMenuItem.waitForClickable({ timeout: 10000 });
     await this.jobTitlesMenuItem.click();

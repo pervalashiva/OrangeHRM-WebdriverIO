@@ -42,20 +42,47 @@ class AddUserPage {
     }
     if (!field) throw new Error(`Dropdown not found for label: ${label}`);
     await field.$('.oxd-select-text').click();
-    await $(`div[role="option"]*=${option}`).click();
+    await $(`//div[@role="option" and normalize-space()="${option}"]`).click();
   }
 
   async selectEmployee(hint) {
-    await this.employeeNameInput.click();
-    await this.employeeNameInput.clearValue();
-    await this.employeeNameInput.setValue(hint);
-    await $('.oxd-autocomplete-dropdown').waitForDisplayed({ timeout: 15000 });
-    const options = await $$('.oxd-autocomplete-option');
-    for (const opt of options) {
-      const text = await opt.getText();
-      if (!/Searching|No Records Found/i.test(text)) {
-        await opt.click();
-        return;
+    const hints = [hint, 'a', 'e', 'o'];
+    for (const value of hints) {
+      await this.employeeNameInput.click();
+      await this.employeeNameInput.clearValue();
+      // Type slowly so OrangeHRM autocomplete can respond
+      for (const ch of value) {
+        await browser.keys(ch);
+        await browser.pause(120);
+      }
+
+      const appeared = await $('.oxd-autocomplete-dropdown')
+        .waitForDisplayed({ timeout: 8000 })
+        .then(() => true)
+        .catch(() => false);
+      if (!appeared) continue;
+
+      await browser.waitUntil(
+        async () => {
+          const options = await $$('.oxd-autocomplete-option');
+          for (const opt of options) {
+            const text = await opt.getText();
+            if (text && !/Searching|No Records Found/i.test(text)) {
+              return true;
+            }
+          }
+          return false;
+        },
+        { timeout: 10000, timeoutMsg: `No usable employee option for hint "${value}"` }
+      ).catch(() => false);
+
+      const options = await $$('.oxd-autocomplete-option');
+      for (const opt of options) {
+        const text = await opt.getText();
+        if (text && !/Searching|No Records Found/i.test(text)) {
+          await opt.click();
+          return;
+        }
       }
     }
     throw new Error('No employee autocomplete option found');

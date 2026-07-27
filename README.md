@@ -59,7 +59,7 @@ Demo credentials: `Admin` / `admin123`
 
 ## English UI
 
-OrangeHRM OS 5.9 has no login language dropdown. Tests rewrite `/core/i18n/messages` to `locale=en_US` via Chrome DevTools request interception in `wdio.conf.js`.
+OrangeHRM OS 5.9 has no login language dropdown. Tests mock `/core/i18n/messages` with the `locale=en_US` payload in `wdio.conf.js` (no puppeteer required).
 
 ## Project structure
 
