@@ -97,15 +97,30 @@ class LoginPage {
   }
 
   async login(username, password) {
-    await this.usernameInput.setValue(username);
-    await this.passwordInput.setValue(password);
-    await this.loginButton.click();
-
-    if (await this.csrfError.isDisplayed().catch(() => false)) {
-      await this.open();
+    // Shared demo sometimes returns CSRF on first submit; wait for result, then retry.
+    for (let attempt = 1; attempt <= 3; attempt++) {
       await this.usernameInput.setValue(username);
       await this.passwordInput.setValue(password);
       await this.loginButton.click();
+
+      await browser.waitUntil(
+        async () => {
+          const url = await browser.getUrl();
+          if (url.includes('/dashboard')) return true;
+          return this.errorAlert.isDisplayed().catch(() => false);
+        },
+        {
+          timeout: 20000,
+          timeoutMsg: 'Login did not reach dashboard or show an error alert',
+        }
+      );
+
+      if ((await browser.getUrl()).includes('/dashboard')) return;
+
+      const alertText = (await this.errorAlert.getText()).trim();
+      if (!alertText.includes('CSRF') || attempt === 3) return;
+
+      await this.open();
     }
   }
 
