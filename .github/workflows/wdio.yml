@@ -1,0 +1,123 @@
+name: WebdriverIO Tests
+
+on:
+  push:
+    branches: [main, master, feature/**]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+    inputs:
+      test_selection:
+        description: 'Which tests to run'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - login
+          - add-user
+          - add-job-title
+      headed:
+        description: 'Run headed (visible browser)'
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  test:
+    name: Run WebdriverIO (${{ github.event.inputs.test_selection || 'all' }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Setup Java (Allure CLI)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Google Chrome
+        run: |
+          wget -q -O - https://dl.google.com/linux/linux_signing_key.pub | sudo gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/google-chrome.gpg] http://dl.google.com/linux/chrome/deb/ stable main" | sudo tee /etc/apt/sources.list.d/google-chrome.list
+          sudo apt-get update
+          sudo apt-get install -y google-chrome-stable
+
+      - name: Clean Allure results
+        run: rm -rf allure-results allure-report
+
+      - name: Resolve test command
+        id: resolve
+        shell: bash
+        run: |
+          SELECTION="${{ github.event.inputs.test_selection || 'all' }}"
+          export HEADLESS=true
+          if [ "${{ github.event.inputs.headed }}" = "true" ]; then
+            export HEADLESS=false
+          fi
+
+          case "$SELECTION" in
+            all) CMD="npm run test:suite" ;;
+            login) CMD="npm run test:login" ;;
+            add-user) CMD="npm run test:add-user" ;;
+            add-job-title) CMD="npm run test:add-job-title" ;;
+            *) echo "Unknown selection: $SELECTION"; exit 1 ;;
+          esac
+
+          echo "selection=$SELECTION" >> "$GITHUB_OUTPUT"
+          echo "cmd=$CMD" >> "$GITHUB_OUTPUT"
+          echo "HEADLESS=$HEADLESS" >> "$GITHUB_ENV"
+          echo "Running: HEADLESS=$HEADLESS $CMD"
+
+      - name: Run tests
+        id: tests
+        continue-on-error: true
+        run: ${{ steps.resolve.outputs.cmd }}
+
+      - name: Generate Allure report
+        if: ${{ !cancelled() }}
+        run: npm run allure:generate
+
+      - name: Upload Allure report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-report-${{ steps.resolve.outputs.selection }}-${{ github.run_id }}
+          path: allure-report/
+          retention-days: 30
+
+      - name: Upload Allure results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-results-${{ steps.resolve.outputs.selection }}-${{ github.run_id }}
+          path: allure-results/
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: Upload screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ steps.resolve.outputs.selection }}-${{ github.run_id }}
+          path: test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Fail job if tests failed
+        if: ${{ steps.tests.outcome == 'failure' }}
+        run: |
+          echo "Tests failed. Allure report was still generated and uploaded."
+          exit 1

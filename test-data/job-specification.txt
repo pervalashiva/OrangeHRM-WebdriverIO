@@ -1,0 +1,3 @@
+OrangeHRM WebdriverIO automation dummy job specification
+Generated for Add Job Title test.
+Accepts up to 1MB — this file is intentionally small.
